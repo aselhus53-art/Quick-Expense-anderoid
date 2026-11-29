@@ -16,7 +16,7 @@ jobs:
         with: 
           gradle-version: '8.7' 
       - name: Build Debug APK
-        working-directory: quick-expense-android
+         working-directory: quick-expense-android
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
