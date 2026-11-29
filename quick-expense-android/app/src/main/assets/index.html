@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0f766e">
+<title>مصاريفي السريعة</title>
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--text:#14201e;--muted:#667a76;--accent:#0f766e;--danger:#c0392b}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1514;--card:#18221f;--text:#eef5f3;--muted:#8fa5a0;--accent:#2dd4bf;--danger:#e5675a}}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text)}
+button,input{font:inherit;color:inherit}
+button{border:0;background:var(--card);border-radius:14px;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.96)}
+.screen{display:none;max-width:460px;margin:auto;height:100vh;height:100dvh;padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+.screen.active{display:flex;flex-direction:column;gap:10px}
+header{display:flex;justify-content:space-between;align-items:center}
+header button{padding:8px 14px}
+.summary{text-align:center}
+.summary b{display:block;font-size:2.4rem;color:var(--accent)}
+.muted{color:var(--muted);font-size:.9rem}
+.over{color:var(--danger)!important}
+#display{text-align:center;font-size:2.6rem;font-weight:700;direction:ltr;min-height:3.4rem}
+.pad{flex:1;display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:8px;direction:ltr;min-height:200px}
+.pad button{font-size:1.6rem}
+.cats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cats button{padding:8px;font-size:1.5rem;border:2px solid var(--accent)}
+.cats span{display:block;font-size:.8rem}
+#banner{display:none;background:var(--accent);color:var(--bg);padding:8px;border-radius:12px;text-align:center}
+#toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:30px;display:none;gap:14px;white-space:nowrap;z-index:9}
+#toast button{background:none;color:inherit;font-weight:700;text-decoration:underline}
+#history{overflow-y:auto}
+.card{background:var(--card);border-radius:14px;padding:12px;margin-bottom:10px}
+.bar{height:8px;background:var(--bg);border-radius:9px;overflow:hidden;margin:4px 0 8px}
+.bar i{display:block;height:100%;background:var(--accent)}
+.row{position:relative;margin-bottom:8px;border-radius:14px;overflow:hidden;background:var(--danger)}
+.row .del{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;direction:ltr;padding:0 18px;color:#fff}
+.item{position:relative;background:var(--card);display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px;touch-action:pan-y;user-select:none}
+.item .x{background:none;color:var(--muted);padding:4px 8px}
+.tabs,.actions{display:flex;gap:8px}
+.tabs button,.actions button{flex:1;padding:10px}
+.tabs .on{background:var(--accent);color:var(--bg)}
+select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--muted);border-radius:10px;padding:6px}
+header .tools{display:flex;gap:6px;align-items:center}
+#report{overflow-y:auto}
+table{width:100%;border-collapse:collapse}
+td{padding:4px 0;border-top:1px solid var(--bg)}
+td:last-child{text-align:end;white-space:nowrap}
+.dayhead{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+#ready{background:var(--accent);color:var(--bg);padding:8px;display:none}
+@media print{:root{--bg:#fff;--card:#fff;--text:#000;--muted:#555;--accent:#000}
+.screen.active{height:auto;display:block}#report{overflow:visible}.noprint,#toast{display:none!important}.card{break-inside:avoid;border:1px solid #ccc}}
+input{width:100%;padding:10px;border-radius:10px;border:1px solid var(--muted);background:var(--bg);margin:6px 0}
+</style>
+</head>
+<body>
+
+<main id="home" class="screen active">
+  <header><strong data-t="title"></strong>
+    <div class="tools">
+      <select id="lang" aria-label="Language"><option value="ar">العربية</option><option value="nl">Nederlands</option><option value="en">English</option></select>
+      <select id="currency" aria-label="Currency"><option value="SAR">SAR ﷼</option><option value="USD">USD $</option><option value="EUR">EUR €</option></select>
+      <button id="toHistory">📊</button>
+    </div>
+  </header>
+  <div id="banner" data-t="reminderAsk"></div>
+  <button id="ready"></button>
+  <section class="summary">
+    <div class="muted" data-t="todayTotal"></div>
+    <b id="todayTotal">0</b>
+    <div class="muted" id="monthInfo"></div>
+  </section>
+  <div id="display">0</div>
+  <div class="pad" id="pad"></div>
+  <div class="cats" id="cats"></div>
+</main>
+
+<main id="historyScreen" class="screen">
+  <header><strong data-t="historyTitle"></strong><button id="toHome" data-t="back"></button></header>
+  <div class="tabs"><button data-range="day" data-t="today"></button><button data-range="month" class="on" data-t="month"></button></div>
+  <div id="history">
+    <div class="actions" style="margin-bottom:10px"><button id="toReport" data-t="report"></button></div>
+    <div class="card" id="chart"></div>
+    <div id="list"></div>
+    <div class="card">
+      <label><span id="budgetLabel"></span><input id="budget" type="number" min="0" inputmode="decimal"></label>
+      <label class="muted"><input id="remind" type="checkbox" style="width:auto"> <span data-t="remind"></span></label>
+      <p class="muted" data-t="noConvert"></p>
+    </div>
+    <div class="actions"><button id="export" data-t="exportAll"></button></div>
+  </div>
+</main>
+
+<main id="reportScreen" class="screen">
+  <header><strong data-t="report"></strong><button id="reportBack" class="noprint" data-t="back"></button></header>
+  <select id="monthPick" aria-label="Month"></select>
+  <div id="report"></div>
+  <div class="actions noprint"><button id="exportMonth" data-t="exportMonth"></button><button id="print" data-t="print"></button></div>
+</main>
+
+<div id="toast" role="status"><span></span><button>تراجع</button></div>
+
+<script>
+const CATS = { food:'☕', transport:'🚗', shopping:'🛒', bills:'💡', health:'💊', other:'📦' };
+const T = {
+ar:{title:'مصاريفي',todayTotal:'إجمالي مصاريف اليوم',monthTotal:'مصاريف الشهر',left:'المتبقي من ميزانية الشهر',historyTitle:'السجل والملخص',back:'رجوع',today:'اليوم',month:'الشهر',report:'التقرير الشهري',budget:'ميزانية الشهر',optional:'اختياري',remind:'تذكير الساعة 9 مساءً',reminderAsk:'🔔 هل سجلت مصاريفك اليوم؟',noConvert:'تغيير العملة يغير الرمز فقط ولا يحول المبالغ.',exportAll:'⬇️ تصدير كل البيانات CSV',exportMonth:'⬇️ CSV',print:'🖨️ طباعة / PDF',enter:'اكتب المبلغ أولاً',added:'تمت الإضافة',saveFail:'⚠️ تعذر الحفظ على الجهاز',deleted:'تم الحذف',undo:'تراجع',del:'حذف',none:'لا توجد مصاريف',total:'الإجمالي',noData:'لا توجد بيانات للتصدير',ready:'📅 تقرير شهرك جاهز — اضغط للعرض',average:'المتوسط اليومي',highest:'أعلى يوم',count:'عدد العمليات',byCat:'حسب التصنيف',byDay:'تفاصيل كل يوم',budgetRow:'الميزانية',remaining:'المتبقي',date:'التاريخ',time:'الوقت',category:'التصنيف',amount:'المبلغ',dayTotal:'مجموع اليوم',food:'طعام',transport:'مواصلات',shopping:'تسوق',bills:'فواتير',health:'صحة',other:'أخرى'},
+nl:{title:'Mijn uitgaven',todayTotal:'Uitgaven vandaag',monthTotal:'Uitgaven deze maand',left:'Resterend maandbudget',historyTitle:'Overzicht',back:'Terug',today:'Vandaag',month:'Maand',report:'Maandrapport',budget:'Maandbudget',optional:'optioneel',remind:'Herinnering om 21:00',reminderAsk:'🔔 Heb je je uitgaven vandaag genoteerd?',noConvert:'Een andere valuta wijzigt alleen het symbool; bedragen worden niet omgerekend.',exportAll:'⬇️ Alles exporteren (CSV)',exportMonth:'⬇️ CSV',print:'🖨️ Print / PDF',enter:'Voer eerst een bedrag in',added:'Toegevoegd',saveFail:'⚠️ Opslaan op dit apparaat mislukt',deleted:'Verwijderd',undo:'Ongedaan maken',del:'Verwijder',none:'Geen uitgaven',total:'Totaal',noData:'Niets om te exporteren',ready:'📅 Je maandrapport staat klaar — bekijk',average:'Gemiddeld per dag',highest:'Duurste dag',count:'Aantal transacties',byCat:'Per categorie',byDay:'Per dag',budgetRow:'Budget',remaining:'Resterend',date:'Datum',time:'Tijd',category:'Categorie',amount:'Bedrag',dayTotal:'Dagtotaal',food:'Eten',transport:'Vervoer',shopping:'Winkelen',bills:'Rekeningen',health:'Zorg',other:'Overig'},
+en:{title:'My expenses',todayTotal:"Today's spending",monthTotal:'This month',left:'Left in monthly budget',historyTitle:'History',back:'Back',today:'Today',month:'Month',report:'Monthly report',budget:'Monthly budget',optional:'optional',remind:'Reminder at 9 pm',reminderAsk:'🔔 Did you log your expenses today?',noConvert:'Changing currency only changes the symbol; amounts are not converted.',exportAll:'⬇️ Export all (CSV)',exportMonth:'⬇️ CSV',print:'🖨️ Print / PDF',enter:'Enter an amount first',added:'Added',saveFail:'⚠️ Could not save on this device',deleted:'Deleted',undo:'Undo',del:'Delete',none:'No expenses',total:'Total',noData:'Nothing to export',ready:'📅 Your monthly report is ready — view',average:'Daily average',highest:'Highest day',count:'Transactions',byCat:'By category',byDay:'Day by day',budgetRow:'Budget',remaining:'Remaining',date:'Date',time:'Time',category:'Category',amount:'Amount',dayTotal:'Day total',food:'Food',transport:'Transport',shopping:'Shopping',bills:'Bills',health:'Health',other:'Other'}
+};
+const LOCALE = { ar:'ar-u-nu-latn-ca-gregory', nl:'nl-NL', en:'en-GB' };
+const $ = id => document.getElementById(id);
+
+// التخزين: "جدول" واحد {id, amount (بالسنت), category, createdAt}
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const save = (k, v) => {
+  try { localStorage.setItem(k, JSON.stringify(v)); return true; }
+  catch { return false; }
+};
+let expenses = load('expenses', []);
+let settings = load('settings', { budget: 0, remind: false });
+if (!T[settings.lang]) settings.lang = 'ar';
+if (!['SAR','USD','EUR'].includes(settings.currency)) settings.currency = 'EUR';
+const t = k => T[settings.lang][k];
+const loc = () => LOCALE[settings.lang];
+const pad2 = n => String(n).padStart(2, '0');
+const monthKey = ts => { const d = new Date(ts); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; };
+const catOf = e => CATS[e.category] ? e.category : 'other';
+let input = '', range = 'month', toastTimer;
+
+const money = c => new Intl.NumberFormat(loc(), { style:'currency', currency:settings.currency }).format(c / 100);
+const sameDay = t => new Date(t).toDateString() === new Date().toDateString();
+const sameMonth = t => { const d = new Date(t), n = new Date(); return d.getMonth() === n.getMonth() && d.getFullYear() === n.getFullYear(); };
+const sum = a => a.reduce((s, e) => s + e.amount, 0);
+
+function press(k) {
+  if (k === '⌫') input = input.slice(0, -1);
+  else if (k === '.') { if (!input.includes('.')) input = (input || '0') + '.'; }
+  else {
+    const next = input === '0' ? k : input + k;
+    if (/^\d{0,7}(\.\d{0,2})?$/.test(next)) input = next;
+  }
+  $('display').textContent = input || '0';
+}
+
+function add(category) {
+  const amount = Math.round(parseFloat(input) * 100);
+  if (!(amount > 0)) return toast(t('enter'));
+  const e = { id: Date.now() + Math.random().toString(36).slice(2), amount, category, createdAt: Date.now() };
+  expenses.push(e);
+  const ok = save('expenses', expenses);
+  input = ''; $('display').textContent = '0';
+  navigator.vibrate?.(40);
+  render();
+  toast(ok ? `${t('added')} ${CATS[category]} ${money(amount)}` : t('saveFail'),
+        () => remove(e.id, false));
+}
+
+function remove(id, withUndo = true) {
+  const e = expenses.find(x => x.id === id);
+  if (!e) return;
+  expenses = expenses.filter(x => x.id !== id);
+  save('expenses', expenses); render();
+  if (withUndo) toast(t('deleted'), () => { expenses.push(e); save('expenses', expenses); render(); });
+  else $('toast').style.display = 'none';
+}
+
+function toast(msg, undo) {
+  const el = $('toast'), b = el.querySelector('button');
+  el.querySelector('span').textContent = msg;
+  b.textContent = t('undo');
+  b.hidden = !undo;
+  b.onclick = () => { el.style.display = 'none'; undo(); };
+  el.style.display = 'flex';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.style.display = 'none', 3000);
+}
+
+function render() {
+  const month = expenses.filter(e => sameMonth(e.createdAt));
+  $('todayTotal').textContent = money(sum(expenses.filter(e => sameDay(e.createdAt))));
+  const left = settings.budget * 100 - sum(month);
+  $('monthInfo').textContent = settings.budget
+    ? `${t('left')}: ${money(left)}` : `${t('monthTotal')}: ${money(sum(month))}`;
+  $('monthInfo').classList.toggle('over', settings.budget > 0 && left < 0);
+
+  const shown = (range === 'day' ? expenses.filter(e => sameDay(e.createdAt)) : month)
+    .slice().sort((a, b) => b.createdAt - a.createdAt);
+  const total = sum(shown);
+  const byCat = Object.keys(CATS)
+    .map(k => [k, sum(shown.filter(e => e.category === k))])
+    .filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+  $('chart').innerHTML = total
+    ? `<p><strong>${t('total')}: ${money(total)}</strong></p>` + byCat.map(([k, v]) =>
+        `<div>${CATS[k]} ${t(k)} — ${money(v)} (${Math.round(v / total * 100)}%)</div>
+         <div class="bar"><i style="width:${v / total * 100}%"></i></div>`).join('')
+    : `<p class="muted">${t('none')}</p>`;
+
+  $('list').replaceChildren(...shown.map(e => {
+    const icon = CATS[catOf(e)], name = t(catOf(e));
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = `<div class="del">🗑 ${t('del')}</div><div class="item">
+      <span>${icon} ${name}<br><small class="muted">${new Date(e.createdAt).toLocaleString(loc(), {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</small></span>
+      <span><strong>${money(e.amount)}</strong><button class="x" aria-label="${t('del')}">✕</button></span></div>`;
+    row.querySelector('.x').onclick = () => remove(e.id);
+    swipe(row.querySelector('.item'), () => remove(e.id));
+    return row;
+  }));
+  renderReady();
+  if ($('reportScreen').classList.contains('active')) renderReport();
+  checkReminder();
+}
+
+// السحب لليسار للحذف
+function swipe(el, onDelete) {
+  let start = null, dx = 0;
+  el.onpointerdown = ev => { if (!ev.target.closest('button')) { start = ev.clientX; el.setPointerCapture(ev.pointerId); } };
+  el.onpointermove = ev => { if (start !== null) { dx = Math.min(0, ev.clientX - start); el.style.transform = `translateX(${dx}px)`; } };
+  el.onpointerup = () => { if (dx < -90) onDelete(); else el.style.transform = ''; start = null; dx = 0; };
+  el.onpointercancel = () => { el.style.transform = ''; start = null; dx = 0; };
+}
+
+// التقرير الشهري: كل يوم من أيام الشهر مع تفاصيله
+function monthData(key) {
+  const [y, m] = key.split('-').map(Number);
+  const items = expenses.filter(e => monthKey(e.createdAt) === key).sort((a, b) => a.createdAt - b.createdAt);
+  const now = new Date();
+  const lastDay = key === monthKey(Date.now()) ? now.getDate() : new Date(y, m, 0).getDate();
+  const days = Array.from({ length: lastDay }, (_, i) => {
+    const list = items.filter(e => new Date(e.createdAt).getDate() === i + 1);
+    return { date: new Date(y, m - 1, i + 1), list, total: sum(list) };
+  });
+  return { items, days, total: sum(items) };
+}
+
+function renderReport() {
+  const keys = [...new Set([monthKey(Date.now()), ...expenses.map(e => monthKey(e.createdAt))])].sort().reverse();
+  const pick = $('monthPick');
+  const chosen = keys.includes(pick.value) ? pick.value : keys[0];
+  pick.replaceChildren(...keys.map(k => new Option(new Date(k + '-01T12:00').toLocaleDateString(loc(), { month:'long', year:'numeric' }), k)));
+  pick.value = chosen;
+
+  const { items, days, total } = monthData(chosen);
+  const fmtDay = d => d.toLocaleDateString(loc(), { weekday:'long', day:'numeric', month:'long' });
+  const top = days.reduce((a, b) => b.total > a.total ? b : a);
+  const line = (a, b) => `<tr><td>${a}</td><td>${b}</td></tr>`;
+  const budget = Math.round(settings.budget * 100);
+  const cats = Object.keys(CATS).map(k => [k, sum(items.filter(e => catOf(e) === k))]).filter(x => x[1]).sort((a, b) => b[1] - a[1]);
+
+  $('report').innerHTML =
+    `<div class="card"><table>
+      ${line(t('total'), `<strong>${money(total)}</strong>`)}
+      ${line(t('count'), items.length)}
+      ${line(t('average'), money(Math.round(total / days.length)))}
+      ${top.total ? line(t('highest'), `${fmtDay(top.date)} — ${money(top.total)}`) : ''}
+      ${budget ? line(t('budgetRow'), money(budget)) + line(t('remaining'), `<span class="${budget < total ? 'over' : ''}">${money(budget - total)}</span>`) : ''}
+    </table></div>
+    <div class="card"><strong>${t('byCat')}</strong><table>
+      ${cats.map(([k, v]) => line(`${CATS[k]} ${t(k)}`, `${money(v)} (${Math.round(v / total * 100)}%)`)).join('') || line(t('none'), '')}
+    </table></div>
+    <p><strong>${t('byDay')}</strong></p>` +
+    days.map(d => `<div class="card"><div class="dayhead"><span>${fmtDay(d.date)}</span><span>${money(d.total)}</span></div>
+      <table>${d.list.map(e => line(`${CATS[catOf(e)]} ${t(catOf(e))} <small class="muted">${new Date(e.createdAt).toLocaleTimeString(loc(), { hour:'2-digit', minute:'2-digit' })}</small>`, money(e.amount))).join('') || `<tr><td class="muted">${t('none')}</td></tr>`}</table></div>`).join('');
+}
+
+// في آخر يوم من الشهر، أو أول أسبوع من الشهر التالي
+function readyMonth() {
+  const now = new Date();
+  const last = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  let key = null;
+  if (now.getDate() === last) key = monthKey(now.getTime());
+  else if (now.getDate() <= 7) key = monthKey(new Date(now.getFullYear(), now.getMonth() - 1, 1).getTime());
+  return key && expenses.some(e => monthKey(e.createdAt) === key) ? key : null;
+}
+function renderReady() {
+  const key = readyMonth();
+  $('ready').style.display = key ? 'block' : 'none';
+  $('ready').textContent = t('ready');
+}
+
+function download(name, rows) {
+  const cell = v => /[",\r\n;]/.test(v) ? `"${String(v).replace(/"/g, '""')}"` : v;
+  if (window.Android) return Android.saveCsv(name, '\ufeff' + rows.map(r => r.map(cell).join(',')).join('\r\n'));
+  const blob = new Blob(['﻿' + rows.map(r => r.map(cell).join(',')).join('\r\n')], { type:'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+const ymd = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const header = () => [t('date'), t('time'), t('category'), `${t('amount')} (${settings.currency})`];
+const csvRow = e => { const d = new Date(e.createdAt);
+  return [ymd(d), `${pad2(d.getHours())}:${pad2(d.getMinutes())}`, t(catOf(e)), (e.amount / 100).toFixed(2)]; };
+
+function exportCSV() {
+  if (!expenses.length) return toast(t('noData'));
+  download('expenses.csv', [header(), ...expenses.slice().sort((a, b) => a.createdAt - b.createdAt).map(csvRow)]);
+}
+function exportMonthCSV() {
+  const key = $('monthPick').value, { days, total } = monthData(key);
+  const rows = [header()];
+  days.forEach(d => {
+    rows.push(...d.list.map(csvRow));
+    rows.push([ymd(d.date), '', t('dayTotal'), (d.total / 100).toFixed(2)]);
+  });
+  rows.push([key, '', t('total'), (total / 100).toFixed(2)]);
+  download(`report-${key}.csv`, rows);
+}
+
+// التذكير يعمل فقط والتطبيق مفتوح
+function checkReminder() {
+  const due = settings.remind && new Date().getHours() >= 21 && !expenses.some(e => sameDay(e.createdAt));
+  $('banner').style.display = due ? 'block' : 'none';
+  const today = new Date().toDateString();
+  if (due && window.Notification?.permission === 'granted' && load('notified', '') !== today) {
+    try { new Notification(t('reminderAsk')); save('notified', today); } catch {}
+  }
+}
+
+['1','2','3','4','5','6','7','8','9','.','0','⌫'].forEach(k => {
+  const b = document.createElement('button');
+  b.textContent = k; b.onclick = () => press(k);
+  $('pad').append(b);
+});
+Object.entries(CATS).forEach(([key, icon]) => {
+  const b = document.createElement('button');
+  b.innerHTML = `${icon}<span data-t="${key}"></span>`; b.onclick = () => add(key);
+  b.dataset.cat = key;
+  $('cats').append(b);
+});
+
+function applyLanguage() {
+  document.documentElement.lang = settings.lang;
+  document.documentElement.dir = settings.lang === 'ar' ? 'rtl' : 'ltr';
+  document.title = t('title');
+  document.querySelectorAll('[data-t]').forEach(el => el.textContent = t(el.dataset.t));
+  $('budget').placeholder = t('optional');
+  $('budgetLabel').textContent = `${t('budget')} (${settings.currency})`;
+  $('toHistory').setAttribute('aria-label', t('historyTitle'));
+  $('toast').style.display = 'none';
+  render();
+}
+
+const show = id => document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+$('toHistory').onclick = () => show('historyScreen');
+$('toHome').onclick = () => show('home');
+document.querySelectorAll('[data-range]').forEach(b => b.onclick = () => {
+  range = b.dataset.range;
+  document.querySelectorAll('[data-range]').forEach(x => x.classList.toggle('on', x === b));
+  render();
+});
+$('budget').value = settings.budget || '';
+$('budget').oninput = ev => { settings.budget = Math.max(0, +ev.target.value || 0); save('settings', settings); render(); };
+$('remind').checked = settings.remind;
+$('remind').onchange = ev => {
+  settings.remind = ev.target.checked; save('settings', settings);
+  if (settings.remind) window.Notification?.requestPermission?.();
+  checkReminder();
+};
+$('export').onclick = exportCSV;
+$('exportMonth').onclick = exportMonthCSV;
+$('print').onclick = () => window.Android ? Android.print() : window.print();
+$('lang').value = settings.lang;
+$('currency').value = settings.currency;
+for (const [id, k] of [['lang','lang'], ['currency','currency']])
+  $(id).onchange = ev => { settings[k] = ev.target.value; save('settings', settings); applyLanguage(); };
+const openReport = key => { show('reportScreen'); renderReport(); if (key) { $('monthPick').value = key; renderReport(); } };
+$('toReport').onclick = () => openReport();
+$('ready').onclick = () => openReport(readyMonth());
+$('reportBack').onclick = () => show('historyScreen');
+$('monthPick').onchange = renderReport;
+document.addEventListener('keydown', ev => {
+  if (ev.target.tagName === 'INPUT' || !$('home').classList.contains('active')) return;
+  if (/^[0-9.]$/.test(ev.key)) press(ev.key);
+  if (ev.key === 'Backspace') press('⌫');
+});
+document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+setInterval(render, 60000);
+applyLanguage();
+</script>
+</body>
+</html>
